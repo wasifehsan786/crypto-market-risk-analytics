@@ -128,6 +128,9 @@ def build() -> dict:
         peg, events = analysis.usdt_peg(pd.read_csv(usdt_path))
         _write(peg, "usdt_peg_daily")
         _write(events, "usdt_peg_events")
+    q = PROCESSED / "bars" / "quality.csv"
+    if q.exists():
+        _write(pd.read_csv(q), "data_quality")
     xc = analysis.exchange_check(daily["BTC_BS"], daily["BTC"])
     _write(xc, "exchange_check")
 

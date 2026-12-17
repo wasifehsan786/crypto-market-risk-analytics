@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [".github/workflows/dev-bars.yml"]
+    paths: [".github/workflows/dev-bars.yml", "src/cryptorisk/clean.py"]
 permissions:
   contents: write
 jobs:
@@ -22,7 +22,7 @@ jobs:
           PYTHONPATH=src python -c "from cryptorisk import clean, marts; print(clean.build_all()); marts.build_bars()"
       - name: publish bars to a scratch branch
         run: |
-          mkdir out && cp data/processed/bars/*.parquet out/ && cp data/raw/bitstamp_usdtusd_1h.csv out/
+          mkdir out && cp data/processed/bars/*.parquet data/processed/bars/quality.csv out/ && cp data/raw/bitstamp_usdtusd_1h.csv out/
           ls -la data/raw/binance/*/ | head -5; du -sh data/raw/binance/* out
           cd out && git init -q -b dev-bars && git add . && git -c user.name="Wasif Ehsan" -c user.email="wasifehsan2864@gmail.com" commit -qm "bars"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dev-bars

@@ -97,15 +97,38 @@ def binance(code: str) -> pd.DataFrame:
     return df
 
 
+def quality(df: pd.DataFrame, series: str, off_minute: int = 0) -> pd.DataFrame:
+    """Per-year profile of a minute table: coverage, missing minutes, zero-volume and flat candles."""
+    y = df["ts"].dt.year
+    span = df.groupby(y)["ts"].agg(["min", "max"])
+    expected = ((span["max"] - span["min"]).dt.total_seconds() // 60 + 1).astype(int)
+    q = pd.DataFrame({
+        "minutes": df.groupby(y).size(),
+        "expected_minutes": expected,
+        "zero_volume": (df["volume"] == 0).groupby(y).sum(),
+        "flat_candles": (df["high"] == df["low"]).groupby(y).sum(),
+        "outage_minutes": df["outage"].groupby(y).sum() if "outage" in df else 0,
+    }).rename_axis("year").reset_index()
+    q["missing_minutes"] = q["expected_minutes"] - q["minutes"]
+    q["series"] = series
+    q["off_minute_rows_fixed"] = 0
+    q.loc[q.index[0], "off_minute_rows_fixed"] = off_minute          # reported once per series
+    return q
+
+
 def build_all() -> dict[str, int]:
     PROCESSED.mkdir(parents=True, exist_ok=True)
-    counts = {}
+    (PROCESSED / "bars").mkdir(exist_ok=True)
+    counts, qual = {}, []
     bs = bitstamp_btc()
     bs.to_parquet(PROCESSED / "BTC_bitstamp_1m.parquet", index=False)
     counts["BTC_bitstamp"] = len(bs)
+    qual.append(quality(bs, "BTC_BS"))
     for code in ASSETS:
         df = binance(code)
         df.to_parquet(PROCESSED / f"{code}_binance_1m.parquet", index=False)
         counts[f"{code}_binance"] = len(df)
         counts[f"{code}_off_minute_rows"] = df.attrs["off_minute_rows"]
+        qual.append(quality(df, code, df.attrs["off_minute_rows"]))
+    pd.concat(qual, ignore_index=True).to_csv(PROCESSED / "bars" / "quality.csv", index=False)
     return counts
