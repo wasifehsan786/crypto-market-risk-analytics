@@ -86,8 +86,13 @@ def binance(code: str) -> pd.DataFrame:
     # Binance switched spot timestamps from milliseconds to microseconds in 2025
     t = np.where(t > 10**17, t // 10**6, np.where(t > 10**14, t // 1000, t))
     df["ts"] = pd.to_datetime(t, unit="ms", utc=True)
-    df = df.drop_duplicates("ts").sort_values("ts")
+    # Some Binance candles (e.g. December 2017) are stamped seconds off the minute. Snap them to the
+    # minute and, where that clashes with a real candle, keep the one that actually traded.
+    off = df["ts"] != df["ts"].dt.floor("min")
+    df["ts"] = df["ts"].dt.floor("min")
+    df = df.sort_values(["ts", "trades"]).drop_duplicates("ts", keep="last")
     df = df[["ts", *COLS, "quote_volume", "trades"]].reset_index(drop=True)
+    df.attrs["off_minute_rows"] = int(off.sum())
     check_minutes(df, f"binance {sym}")
     return df
 
@@ -102,4 +107,5 @@ def build_all() -> dict[str, int]:
         df = binance(code)
         df.to_parquet(PROCESSED / f"{code}_binance_1m.parquet", index=False)
         counts[f"{code}_binance"] = len(df)
+        counts[f"{code}_off_minute_rows"] = df.attrs["off_minute_rows"]
     return counts
