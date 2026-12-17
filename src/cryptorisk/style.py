@@ -1,10 +1,11 @@
 """Chart style shared by the notebooks: the same dark palette as the dashboard and the site."""
 import matplotlib.pyplot as plt
 
-BG, CARD, GRID = "#0B0F14", "#121821", "#263241"
-INK, MUTED = "#F8FAFC", "#94A3B8"
-BTC, BLUE, POS, NEG = "#F7931A", "#38BDF8", "#22C55E", "#EF4444"
-CYCLES = ["#64748B", "#38BDF8", "#22C55E", "#F7931A"]
+BG, CARD, GRID = "#131722", "#1E222D", "#2A2E39"
+INK, MUTED = "#E8EAF0", "#787B86"
+BTC, BLUE, POS, NEG = "#F7931A", "#2962FF", "#26A69A", "#EF5350"
+ACCENT, AMBER, SOFT, NEUTRAL = "#2962FF", "#F59E0B", "#B2B5BE", "#5D606B"
+CYCLES = ["#5D606B", "#8E929C", "#C3C6CE", "#2962FF"]
 
 
 def apply() -> None:

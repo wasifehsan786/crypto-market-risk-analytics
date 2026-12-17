@@ -17,10 +17,10 @@ BITSTAMP_API = "https://www.bitstamp.net/api/v2/ohlc"
 # like for like; Bitcoin also has a Bitstamp USD series that goes back to 2012.
 ASSETS = {
     "BTC": {"name": "Bitcoin", "role": "Benchmark / store of value", "symbol": "BTCUSDT", "color": "#F7931A"},
-    "ETH": {"name": "Ethereum", "role": "Smart-contract platform", "symbol": "ETHUSDT", "color": "#8B9CF4"},
-    "BNB": {"name": "BNB", "role": "Exchange token", "symbol": "BNBUSDT", "color": "#F3BA2F"},
-    "XRP": {"name": "XRP", "role": "Payments", "symbol": "XRPUSDT", "color": "#38BDF8"},
-    "SOL": {"name": "Solana", "role": "High-throughput platform", "symbol": "SOLUSDT", "color": "#14F195"},
+    "ETH": {"name": "Ethereum", "role": "Smart-contract platform", "symbol": "ETHUSDT", "color": "#627EEA"},
+    "BNB": {"name": "BNB", "role": "Exchange token", "symbol": "BNBUSDT", "color": "#F0B90B"},
+    "XRP": {"name": "XRP", "role": "Payments", "symbol": "XRPUSDT", "color": "#00AAE4"},
+    "SOL": {"name": "Solana", "role": "High-throughput platform", "symbol": "SOLUSDT", "color": "#DC1FFF"},
 }
 BINANCE_FIRST_MONTH = "2017-08"         # first month Binance published spot candles
 
