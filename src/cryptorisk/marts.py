@@ -74,7 +74,27 @@ def build() -> dict:
             "return", "log_return", "return_7d", "return_30d", "return_90d", "return_365d", "ma_50d", "ma_200d", "above_ma200",
             "vol_30d", "vol_90d", "realized_vol", "ath", "drawdown", "range_pct", "volume_ratio_30d", "vol_regime",
             "trend_regime", "halving_cycle", "days_since_halving", "corr_btc_90d", "beta_btc_90d", "outage_minutes"]
+    # Daily return in 1-point buckets for the histogram (-20 = -20% or worse, 20 = +20% or more)
+    fact["return_bin"] = np.clip(np.floor(fact["return"] * 100), -20, 20)
+    keep.append("return_bin")
     _write(fact[keep], "fact_daily", gz=True)
+
+    # Month-end to month-end and year-end to year-end returns
+    mrows, yrows = [], []
+    for s, d in daily.items():
+        c = d.set_index("date")["close"]
+        m = c.groupby(c.index.to_period("M") if c.index.tz is None else c.index.tz_localize(None).to_period("M")).last()
+        mret = m.pct_change().dropna()
+        mrows.append(pd.DataFrame({"series": s, "month_start": mret.index.to_timestamp(), "year": mret.index.year,
+                                   "month": mret.index.month, "month_return": mret.values}))
+        y = c.groupby(c.index.year).last()
+        first = c.iloc[0]
+        yret = y.pct_change()
+        yret.iloc[0] = y.iloc[0] / first - 1
+        yrows.append(pd.DataFrame({"series": s, "year": y.index, "year_return": yret.values,
+                                   "full_year": [(yy > c.index[0].year) and (yy < pd.Timestamp.now().year) for yy in y.index]}))
+    _write(pd.concat(mrows, ignore_index=True), "monthly_returns")
+    _write(pd.concat(yrows, ignore_index=True), "yearly_returns")
 
     # ---- drawdowns, regimes ----
     eps, spells, reg = [], [], []
@@ -101,6 +121,14 @@ def build() -> dict:
     sens_common = analysis.btc_sensitivity(binance_daily, common_start).assign(period="Common period")
     _write(pd.concat([sens_all, sens_common], ignore_index=True), "btc_sensitivity")
     _write(analysis.correlation_matrix(binance_daily, common_start), "correlation_matrix")
+    btc_c = binance_daily[(binance_daily["asset"] == "BTC") & (binance_daily["date"] >= common_start) & (binance_daily["return"] <= analysis.CRASH_DAY)]
+    crash = pd.concat([pd.DataFrame([{"series": "BTC", "avg_on_crash_days": btc_c["return"].mean(), "fell_more_than_btc": np.nan,
+                                      "corr_calm_days": 1.0, "corr_big_move_days": 1.0, "beta": 1.0, "down_beta": 1.0, "up_beta": 1.0,
+                                      "crash_days": len(btc_c)}]),
+                       sens_common.rename(columns={"asset": "series", "fell_more_than_btc_on_crash_days": "fell_more_than_btc"})[
+                           ["series", "avg_on_crash_days", "fell_more_than_btc", "corr_calm_days", "corr_big_move_days", "beta", "down_beta", "up_beta", "crash_days"]]],
+                      ignore_index=True)
+    _write(crash, "crash_days")
     hb = pd.concat([hourly[a].assign(asset=a) for a in ASSETS], ignore_index=True)
     _write(analysis.lead_lag(hb), "lead_lag")
     prof = analysis.hourly_profile(pd.concat([hb, hourly["BTC_BS"].assign(asset="BTC_BS")], ignore_index=True))
