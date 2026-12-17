@@ -18,7 +18,14 @@ jobs:
       - name: download
         run: PYTHONPATH=src python -c "from cryptorisk import download; download.download_all()"
       - name: minutes and bars
-        run: PYTHONPATH=src python -c "from cryptorisk import clean, marts; print(clean.build_all()); marts.build_bars()"
+        run: |
+          python - <<'PY'
+          import glob, zipfile
+          f = sorted(glob.glob("data/raw/binance/BTCUSDT/*2026-12-0*.zip"))[:1] + sorted(glob.glob("data/raw/binance/BTCUSDT/*2026-11.zip"))
+          for x in f:
+              print(x, zipfile.ZipFile(x).read(zipfile.ZipFile(x).namelist()[0])[:200])
+          PY
+          PYTHONPATH=src python -c "from cryptorisk import clean, marts; print(clean.build_all()); marts.build_bars()"
       - name: publish bars to a scratch branch
         run: |
           mkdir out && cp data/processed/bars/*.parquet out/ && cp data/raw/bitstamp_usdtusd_1h.csv out/

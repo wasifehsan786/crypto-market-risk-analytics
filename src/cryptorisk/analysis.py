@@ -159,7 +159,7 @@ def baskets(daily: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.Timesta
     portfolios = {"Bitcoin only": {"BTC": 1.0}, "Bitcoin + Ethereum": {"BTC": 0.5, "ETH": 0.5},
                   "Equal-weight 5 coins": {a: 1 / len(ASSETS) for a in ASSETS}}
     out, rows = [], []
-    month = r.index.to_period("M")
+    month = r.index.tz_localize(None).to_period("M")
     for name, w in portfolios.items():
         cols = list(w)
         weights = pd.Series(w)
@@ -198,7 +198,7 @@ def usdt_peg(usdt_hours: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     d["max_abs_bp"] = d[["low_bp", "high_bp"]].abs().max(axis=1)
     # Episodes: consecutive days where the price touched more than 50 bp (0.5%) away from $1
     flag = d["max_abs_bp"] > 50
-    grp = (flag != flag.shift()).cumsum()
+    grp = (flag != flag.shift()).cumsum().rename("episode")
     ev = (d[flag].groupby(grp[flag])
           .agg(start=("date", "first"), end=("date", "last"), days=("date", "size"),
                lowest_price=("low", "min"), highest_price=("high", "max"), max_abs_bp=("max_abs_bp", "max"))

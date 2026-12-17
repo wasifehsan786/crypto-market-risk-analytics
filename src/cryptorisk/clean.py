@@ -36,7 +36,8 @@ def check_minutes(df: pd.DataFrame, name: str) -> dict:
     }
     bad = {k: v for k, v in problems.items() if v}
     if bad:
-        raise ValueError(f"{name}: {bad}")
+        sample = df.loc[df["ts"].dt.second != 0].head(3).to_dict("records")
+        raise ValueError(f"{name}: {bad} e.g. {sample}")
     return problems
 
 
@@ -65,6 +66,8 @@ def bitstamp_btc() -> pd.DataFrame:
 def _read_binance_zip(path) -> pd.DataFrame:
     with zipfile.ZipFile(path) as z:
         raw = z.read(z.namelist()[0])
+    if not raw.strip():
+        return pd.DataFrame(columns=BINANCE_COLS)
     first = raw[:20].decode(errors="ignore")
     header = 0 if first[:1].isalpha() else None              # some newer files have a header row
     df = pd.read_csv(io.BytesIO(raw), header=header, names=BINANCE_COLS if header is None else None)
@@ -79,9 +82,9 @@ def binance(code: str) -> pd.DataFrame:
     if not files:
         raise FileNotFoundError(f"no Binance files for {sym}")
     df = pd.concat([_read_binance_zip(f) for f in files], ignore_index=True)
-    t = df["open_time"].astype("int64")
+    t = pd.to_numeric(df["open_time"]).astype("int64").to_numpy()
     # Binance switched spot timestamps from milliseconds to microseconds in 2025
-    t = np.where(t > 10**14, t // 1000, t)
+    t = np.where(t > 10**17, t // 10**6, np.where(t > 10**14, t // 1000, t))
     df["ts"] = pd.to_datetime(t, unit="ms", utc=True)
     df = df.drop_duplicates("ts").sort_values("ts")
     df = df[["ts", *COLS, "quote_volume", "trades"]].reset_index(drop=True)
