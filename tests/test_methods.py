@@ -89,7 +89,9 @@ def test_usdt_peg_flags_moves_beyond_half_a_percent():
     ts = pd.date_range("2024-01-01", periods=72, freq="h", tz="UTC")
     price = np.full(72, 1.0)
     price[30] = 0.990
+    price[50] = 9.0                                                  # a broken print, ignored
     u = pd.DataFrame({"timestamp": ts.astype("int64") // 10**9, "open": price, "high": price, "low": price,
                       "close": price, "volume": 1.0})
     daily, events = analysis.usdt_peg(u)
     assert len(events) == 1 and events.iloc[0]["max_abs_bp"] == pytest.approx(100)
+    assert daily["bad_prints"].sum() == 1

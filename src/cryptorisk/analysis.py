@@ -100,30 +100,38 @@ def lead_lag(hourly: pd.DataFrame, lags=range(-3, 4)) -> pd.DataFrame:
 
 
 # ---------- cycles ----------
-def halving_paths(btc: pd.DataFrame, horizon: int = 1460) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Bitcoin price indexed to 100 on each halving day, and a summary per cycle."""
+def halving_paths(btc: pd.DataFrame, horizon: int = 1460, peak_window: int = 730) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Bitcoin price indexed to 100 on each halving day, and a summary per cycle.
+
+    A cycle runs from one halving to the next. Its peak is the highest close in the first
+    two years after the halving; the trough is the lowest close after that peak and before
+    the next halving (or today, for the cycle still running)."""
     paths, summary = [], []
     s = btc.set_index("date")["close"]
+    days = [pd.Timestamp(h[0], tz="UTC") for h in HALVINGS]
     for n, (day, height, reward) in enumerate(HALVINGS, start=1):
-        h = pd.Timestamp(day, tz="UTC")
-        seg = s[(s.index >= h) & (s.index < h + pd.Timedelta(days=horizon))]
+        h = days[n - 1]
+        end = days[n] if n < len(days) else h + pd.Timedelta(days=horizon)
+        seg = s[(s.index >= h) & (s.index < end)]
         if seg.empty:
             continue
         base = seg.iloc[0]
         paths.append(pd.DataFrame({"cycle": n, "halving_date": h, "date": seg.index,
                                    "days_since_halving": (seg.index - h).days, "index_100": seg.values / base * 100}))
-        peak_day = seg.idxmax()
+        early = seg[seg.index < h + pd.Timedelta(days=peak_window)]
+        peak_day = early.idxmax()
         after = seg[seg.index >= peak_day]
         trough_day = after.idxmin()
         before = s[(s.index < h) & (s.index >= h - pd.Timedelta(days=365))]
         summary.append({
             "cycle": n, "halving_date": h, "block_height": height, "reward_btc": reward,
             "price_at_halving": base, "return_year_before": base / before.iloc[0] - 1 if len(before) else np.nan,
-            "peak_date": peak_day, "peak_price": seg.max(), "days_to_peak": (peak_day - h).days,
-            "peak_multiple": seg.max() / base, "trough_after_peak_date": trough_day,
-            "fall_from_peak": after.min() / seg.max() - 1, "days_peak_to_trough": (trough_day - peak_day).days,
-            "days_observed": len(seg), "complete": len(seg) >= horizon,
-            "return_1y": seg.iloc[min(364, len(seg) - 1)] / base - 1,
+            "peak_date": peak_day, "peak_price": early.max(), "days_to_peak": (peak_day - h).days,
+            "peak_multiple": early.max() / base, "trough_after_peak_date": trough_day, "trough_price": after.min(),
+            "fall_from_peak": after.min() / early.max() - 1, "days_peak_to_trough": (trough_day - peak_day).days,
+            "cycle_days": len(seg), "complete": n < len(days),
+            "return_1y": seg.iloc[min(364, len(seg) - 1)] / base - 1 if len(seg) > 364 else np.nan,
+            "return_whole_cycle": seg.iloc[-1] / base - 1,
         })
     return pd.concat(paths, ignore_index=True), pd.DataFrame(summary)
 
@@ -184,25 +192,37 @@ def baskets(daily: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.Timesta
 
 
 # ---------- USDT peg and exchange agreement ----------
-def usdt_peg(usdt_hours: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+def usdt_peg(usdt_hours: pd.DataFrame, band: float = 0.10) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Daily USDT/USD peg statistics from hourly closes.
+
+    Single-trade highs and lows are not used: the feed has a few broken prints (for example
+    a "high" of $2,960). Hours whose close is more than 10% from $1 are treated as bad prints
+    and counted, not used."""
     u = usdt_hours.copy()
     u["hour"] = pd.to_datetime(u["timestamp"].astype("int64"), unit="s", utc=True)
     for c in ["open", "high", "low", "close", "volume"]:
         u[c] = u[c].astype(float)
-    d = u.groupby(u["hour"].dt.floor("D")).agg(open=("open", "first"), high=("high", "max"), low=("low", "min"),
-                                               close=("close", "last"), volume_usdt=("volume", "sum"), hours=("hour", "size"))
+    u["bad_print"] = (u["close"] - 1).abs() > band
+    u = u[u["hour"] < pd.Timestamp.now(tz="UTC").floor("D")]          # complete days only
+    good = u[~u["bad_print"]]
+    d = good.groupby(good["hour"].dt.floor("D")).agg(
+        close=("close", "last"), lowest_hourly_close=("close", "min"), highest_hourly_close=("close", "max"),
+        volume_usdt=("volume", "sum"), hours=("hour", "size"))
+    d["bad_prints"] = u.groupby(u["hour"].dt.floor("D"))["bad_print"].sum().reindex(d.index).fillna(0).astype(int)
     d = d.rename_axis("date").reset_index()
     d["deviation_bp"] = (d["close"] - 1) * 10_000
-    d["low_bp"] = (d["low"] - 1) * 10_000
-    d["high_bp"] = (d["high"] - 1) * 10_000
+    d["low_bp"] = (d["lowest_hourly_close"] - 1) * 10_000
+    d["high_bp"] = (d["highest_hourly_close"] - 1) * 10_000
     d["max_abs_bp"] = d[["low_bp", "high_bp"]].abs().max(axis=1)
-    # Episodes: consecutive days where the price touched more than 50 bp (0.5%) away from $1
+    # Episodes: consecutive days with an hourly close more than 50 bp (0.5%) away from $1
     flag = d["max_abs_bp"] > 50
     grp = (flag != flag.shift()).cumsum().rename("episode")
     ev = (d[flag].groupby(grp[flag])
           .agg(start=("date", "first"), end=("date", "last"), days=("date", "size"),
-               lowest_price=("low", "min"), highest_price=("high", "max"), max_abs_bp=("max_abs_bp", "max"))
+               lowest_price=("lowest_hourly_close", "min"), highest_price=("highest_hourly_close", "max"),
+               max_abs_bp=("max_abs_bp", "max"))
           .sort_values("max_abs_bp", ascending=False).reset_index(drop=True))
+    ev["direction"] = np.where(1 - ev["lowest_price"] > ev["highest_price"] - 1, "Below $1", "Above $1")
     return d, ev
 
 
