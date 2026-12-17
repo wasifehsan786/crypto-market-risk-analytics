@@ -30,14 +30,15 @@
   .answer h2{color:var(--btc)}
   .answer ul{margin:10px 0 0;padding-left:20px}
   .answer li{margin:7px 0}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+  .tbl{padding:8px 6px;overflow-x:auto}
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 14px 6px}
   .card h3{margin:2px 6px 0;font-size:15px}
   .card .cap{color:var(--muted);font-size:13px;margin:2px 6px 0}
   .chart{height:360px}
   .tall{height:420px}
-  table{width:100%;border-collapse:collapse;font-size:14px}
-  th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
   th:first-child,td:first-child{text-align:left}
   th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
   .neg{color:var(--neg)} .pos{color:var(--pos)}
@@ -74,7 +75,7 @@
   <p class="sub">Price indexed to 100 on each halving day. In the last three cycles the peak came 17–18 months after the halving, then a fall of two-thirds or more; each peak was a smaller multiple than the one before.</p>
   <div class="grid2">
     <div class="card"><h3>Price from each halving (halving day = 100)</h3><div id="cycles" class="chart"></div></div>
-    <div class="card"><h3>Cycle summary</h3><div style="padding:8px 6px"><table id="cycletable"></table></div></div>
+    <div class="card"><h3>Cycle summary</h3><div class="tbl"><table id="cycletable"></table></div></div>
   </div>
 </div></section>
 
@@ -83,7 +84,7 @@
   <p class="sub" id="coinsub"></p>
   <div class="grid2">
     <div class="card"><h3>Growth of 100 (log scale)</h3><div id="coins" class="chart"></div></div>
-    <div class="card"><h3>Risk over the same period</h3><div style="padding:8px 6px"><table id="perftable"></table></div></div>
+    <div class="card"><h3>Risk over the same period</h3><div class="tbl"><table id="perftable"></table></div></div>
   </div>
 </div></section>
 
@@ -101,7 +102,7 @@
   <p class="sub">Bitcoin only, 50/50 Bitcoin–Ethereum, and all five coins in equal parts, rebalanced monthly. The five-coin basket earned more only because it holds coins chosen for being large today; it did not fall less.</p>
   <div class="grid2">
     <div class="card"><h3>How far each basket fell from its high</h3><div id="basketdd" class="chart"></div></div>
-    <div class="card"><h3>Basket risk</h3><div style="padding:8px 6px"><table id="baskettable"></table></div></div>
+    <div class="card"><h3>Basket risk</h3><div class="tbl"><table id="baskettable"></table></div></div>
   </div>
 </div></section>
 
@@ -149,13 +150,14 @@ document.getElementById('kpis').innerHTML = [
 ].map(x=>`<div class="kpi"><div class="l">${x[0]}</div><div class="v">${x[1]}</div><div class="s">${x[2]}</div></div>`).join('');
 
 // Answer, written from the data
-const sens = D.sens, alts = sens.map(s=>s.asset);
+const order = Object.keys(D.names).filter(a=>a!=='BTC');
+const sens = order.map(a=>D.sens.find(s=>s.asset===a));
 const minFell = Math.min(...sens.map(s=>s.fell_more_than_btc_on_crash_days)), maxFell = Math.max(...sens.map(s=>s.fell_more_than_btc_on_crash_days));
 const calm = sens.map(s=>s.corr_calm_days), big = sens.map(s=>s.corr_big_move_days);
 const bt = Object.fromEntries(D.basket_table.map(b=>[b.portfolio,b]));
 const b1 = bt['Bitcoin only'], b5 = bt['Equal-weight 5 coins'];
 document.getElementById('answer').innerHTML = [
-  `On the ${sens[0].crash_days} days Bitcoin fell 5% or more (since ${D.common_start}), each of the other four coins fell further than Bitcoin on ${pctp(minFell)}–${pctp(maxFell)} of those days.`,
+  `On the ${sens[0].crash_days} days Bitcoin fell 5% or more (since ${D.common_start}), each of the other four coins fell further than Bitcoin on between ${pctp(minFell)} and ${pctp(maxFell)} of those days.`,
   `Their correlation with Bitcoin rises from ${Math.min(...calm).toFixed(2)}–${Math.max(...calm).toFixed(2)} on calm days to ${Math.min(...big).toFixed(2)}–${Math.max(...big).toFixed(2)} on big-move days: the spread disappears exactly when it is needed.`,
   `An equal five-coin basket had higher volatility (${pctp(b5.volatility)} vs ${pctp(b1.volatility)}), a worse worst day (${pct(b5.worst_day,1)} vs ${pct(b1.worst_day,1)}) and a similar deepest fall (${pct(b5.max_drawdown)} vs ${pct(b1.max_drawdown)}).`,
   `Its higher return came from holding coins picked because they are large today — a choice nobody could make in 2020.`
@@ -165,7 +167,7 @@ document.getElementById('answer').innerHTML = [
 Plotly.newPlot('btc',[
   {x:D.btc.x,y:D.btc.y,name:'Weekly close (USD)',line:{color:C.btc,width:1.8},hovertemplate:'%{x}<br>$%{y:,.0f}<extra></extra>'},
   {x:D.btc.x,y:D.btc.dd,name:'Below all-time high',yaxis:'y2',fill:'tozeroy',line:{color:C.neg,width:1},fillcolor:'rgba(239,68,68,.18)',hovertemplate:'%{x}<br>%{y:.0%}<extra></extra>'}
-], base({yaxis:{type:'log',gridcolor:C.line,color:C.muted,domain:[0.34,1],tickprefix:'$'},yaxis2:{domain:[0,0.26],gridcolor:C.line,color:C.muted,tickformat:'.0%'},
+], base({margin:{l:56,r:16,t:22,b:30},legend:{orientation:'h',y:-0.08,font:{color:C.muted}},yaxis:{type:'log',dtick:1,tickformat:',.0f',gridcolor:C.line,color:C.muted,domain:[0.34,1],tickprefix:'$'},yaxis2:{domain:[0,0.26],gridcolor:C.line,color:C.muted,tickformat:'.0%'},
   shapes:D.btc.halvings.map(h=>({type:'line',x0:h,x1:h,yref:'paper',y0:0,y1:1,line:{color:'#475569',dash:'dot',width:1}})),
   annotations:D.btc.halvings.map((h,i)=>({x:h,yref:'paper',y:1,text:'Halving '+(i+1),showarrow:false,font:{color:C.muted,size:11},yanchor:'bottom'}))}),cfg);
 
@@ -173,21 +175,21 @@ Plotly.newPlot('btc',[
 const cyc = ['#64748B','#38BDF8','#22C55E',C.btc];
 Plotly.newPlot('cycles',D.cycles.map((c,i)=>({x:c.x,y:c.y,name:'Cycle '+c.cycle,line:{color:cyc[i],width:c.cycle===D.cycles.length?2.6:1.6},
   hovertemplate:'Day %{x}<br>%{y:,.0f}<extra>Cycle '+c.cycle+'</extra>'})),
-  base({yaxis:{type:'log',gridcolor:C.line,color:C.muted},xaxis:{title:{text:'Days since halving',font:{color:C.muted}},gridcolor:C.line,color:C.muted}}),cfg);
+  base({yaxis:{type:'log',dtick:1,tickformat:',.0f',gridcolor:C.line,color:C.muted},xaxis:{title:{text:'Days since halving',font:{color:C.muted}},gridcolor:C.line,color:C.muted}}),cfg);
 document.getElementById('cycletable').innerHTML = '<tr><th>Cycle</th><th>Halving</th><th>Days to peak</th><th>Peak ×</th><th>Fall after</th><th>Days falling</th></tr>' +
   D.cycle_table.map(c=>`<tr><td><span class="dot" style="background:${cyc[c.cycle-1]}"></span>${c.cycle}${c.complete?'':' (running)'}</td><td>${c.halving_date.slice(0,10)}</td><td>${c.days_to_peak}</td><td>${c.peak_multiple.toFixed(1)}</td><td class="neg">${pct(c.fall_from_peak)}</td><td>${c.days_peak_to_trough}</td></tr>`).join('');
 
 // Coins
 document.getElementById('coinsub').textContent = `Each coin priced in USDT on Binance, from ${D.common_start}, the first day all five traded.`;
 Plotly.newPlot('coins',Object.values(D.coins).map(c=>({x:c.x,y:c.y,name:c.name,line:{color:c.color,width:c.name==='Bitcoin'?2.6:1.5},
-  hovertemplate:'%{x}<br>%{y:,.0f}<extra>'+c.name+'</extra>'})),base({yaxis:{type:'log',gridcolor:C.line,color:C.muted}}),cfg);
+  hovertemplate:'%{x}<br>%{y:,.0f}<extra>'+c.name+'</extra>'})),base({yaxis:{type:'log',dtick:1,tickformat:',.0f',gridcolor:C.line,color:C.muted}}),cfg);
 document.getElementById('perftable').innerHTML = '<tr><th>Coin</th><th>Volatility</th><th>Deepest fall</th><th>Worst day</th><th>Annual return</th></tr>' +
   D.perf.map(p=>`<tr><td><span class="dot" style="background:${D.colors[p.series]}"></span>${D.names[p.series]}</td><td>${pctp(p.volatility)}</td><td class="neg">${pct(p.max_drawdown)}</td><td class="neg">${pct(p.worst_day,1)}</td><td class="${p.cagr<0?'neg':'pos'}">${pct(p.cagr)}</td></tr>`).join('');
 
 // Crash days and correlation
 const btcCrash = sens[0].avg_btc_on_crash_days;
 Plotly.newPlot('crash',[{type:'bar',x:['Bitcoin',...sens.map(s=>D.names[s.asset])],y:[btcCrash,...sens.map(s=>s.avg_on_crash_days)],
-  marker:{color:[C.btc,...sens.map(s=>D.colors[s.asset])]},text:[btcCrash,...sens.map(s=>s.avg_on_crash_days)].map(v=>pct(v,1)),textposition:'outside',
+  marker:{color:[C.btc,...sens.map(s=>D.colors[s.asset])]},text:[btcCrash,...sens.map(s=>s.avg_on_crash_days)].map(v=>pct(v,1)),textposition:'inside',insidetextanchor:'end',textfont:{color:'#0B0F14',size:13},
   hovertemplate:'%{x}: %{y:.1%}<extra></extra>'}],base({yaxis:{tickformat:'.0%',gridcolor:C.line,color:C.muted},showlegend:false}),cfg);
 Plotly.newPlot('corr',[
   {type:'bar',name:'Calm days (Bitcoin moved under 2%)',x:sens.map(s=>D.names[s.asset]),y:calm,marker:{color:'#475569'},hovertemplate:'%{y:.2f}<extra></extra>'},
@@ -207,9 +209,9 @@ Plotly.newPlot('hours',[{type:'bar',x:D.hours.x,y:D.hours.y,marker:{color:D.hour
 const ev = D.peg_events.slice(0,3).map(e=>`${e.start.slice(0,10)} (${e.direction.toLowerCase()}, ${Math.round(e.max_abs_bp)} bp)`).join(', ');
 document.getElementById('pegcap').textContent = 'Daily range of hourly closes. Largest moves: ' + ev + '.';
 Plotly.newPlot('peg',[
-  {x:D.peg.x,y:D.peg.hi,line:{width:0},hoverinfo:'skip',showlegend:false},
-  {x:D.peg.x,y:D.peg.lo,fill:'tonexty',fillcolor:'rgba(56,189,248,.25)',line:{width:0},name:'Range of hourly closes',hoverinfo:'skip'},
-  {x:D.peg.x,y:D.peg.y,line:{color:C.blue,width:1.2},name:'Daily close',hovertemplate:'%{x}<br>%{y:.0f} bp<extra></extra>'}
+  {x:D.peg.x,y:D.peg.hi,line:{width:0.6,color:'rgba(56,189,248,.6)'},hoverinfo:'skip',showlegend:false},
+  {x:D.peg.x,y:D.peg.lo,fill:'tonexty',fillcolor:'rgba(56,189,248,.45)',line:{width:0.6,color:'rgba(56,189,248,.6)'},name:'Range of hourly closes',hoverinfo:'skip'},
+  {x:D.peg.x,y:D.peg.y,line:{color:C.ink,width:1},name:'Daily close',hovertemplate:'%{x}<br>%{y:.0f} bp<extra></extra>'}
 ],base({yaxis:{gridcolor:C.line,color:C.muted,zeroline:true,zerolinecolor:'#475569'}}),cfg);
 </script>
 </body>
