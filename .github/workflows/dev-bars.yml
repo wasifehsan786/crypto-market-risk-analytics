@@ -9,7 +9,7 @@ permissions:
 jobs:
   bars:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,7 +22,7 @@ jobs:
           PYTHONPATH=src python -c "from cryptorisk import clean, marts; print(clean.build_all()); marts.build_bars()"
       - name: publish bars to a scratch branch
         run: |
-          mkdir out && cp data/processed/bars/*.parquet out/ && cp data/raw/bitstamp_usdtusd_1h.csv out/ && python -c "import pandas as pd,glob; [pd.read_parquet(f).to_parquet('out/'+f.split('/')[-1]) for f in glob.glob('data/processed/*_1m.parquet') if 'BTC_b' in f]"
+          mkdir out && cp data/processed/bars/*.parquet out/ && cp data/raw/bitstamp_usdtusd_1h.csv out/
           ls -la data/raw/binance/*/ | head -5; du -sh data/raw/binance/* out
           cd out && git init -q -b dev-bars && git add . && git -c user.name="Wasif Ehsan" -c user.email="wasifehsan2864@gmail.com" commit -qm "bars"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" dev-bars
