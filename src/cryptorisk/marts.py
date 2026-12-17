@@ -15,7 +15,8 @@ def _write(df: pd.DataFrame, name: str, gz: bool = False) -> None:
     df = df.copy()
     for c in df.columns:
         if isinstance(df[c].dtype, pd.DatetimeTZDtype):
-            df[c] = df[c].dt.strftime("%Y-%m-%d") if (df[c].dt.floor("D") == df[c]).all() else df[c].dt.strftime("%Y-%m-%d %H:%M")
+            v = df[c].dropna()
+            df[c] = df[c].dt.strftime("%Y-%m-%d" if (v.dt.floor("D") == v).all() else "%Y-%m-%d %H:%M")
     text = df.to_csv(index=False, float_format="%.10g", lineterminator="\n")
     if gz:
         with gzip.GzipFile(MARTS / f"{name}.csv.gz", "wb", mtime=0) as f:   # mtime=0 keeps rebuilds identical

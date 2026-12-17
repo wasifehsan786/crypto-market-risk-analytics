@@ -53,3 +53,13 @@ CREATE TABLE mart.fact_daily (
     vol_regime  text,
     PRIMARY KEY (series, date)
 );
+
+-- Drawdown episodes published by Python (data/marts/drawdown_episodes.csv), checked against market.v_drawdown_episodes
+CREATE TABLE mart.drawdown_episodes (
+    series        text NOT NULL,
+    peak_date     date NOT NULL,
+    trough_date   date NOT NULL,
+    recovery_date date,
+    depth         double precision NOT NULL,
+    PRIMARY KEY (series, peak_date)
+);

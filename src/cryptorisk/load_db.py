@@ -25,9 +25,27 @@ def _copy(cur, table: str, cols: list[str], df: pd.DataFrame, chunk: int = 1_000
                 cp.write(data)
 
 
+def statements(text: str) -> list[str]:
+    """Split a SQL file on semicolons, keeping $$-quoted blocks (DO ... $$) whole."""
+    out, buf, in_dollar = [], [], False
+    for line in text.splitlines():
+        if line.strip().startswith("--") and not in_dollar:
+            continue
+        buf.append(line)
+        in_dollar ^= line.count("$$") % 2 == 1
+        if not in_dollar and line.rstrip().endswith(";"):
+            out.append("\n".join(buf).strip())
+            buf = []
+    if "".join(buf).strip():
+        out.append("\n".join(buf).strip())
+    return out
+
+
 def run_sql(cur, name: str) -> None:
+    """Run each statement on its own: TimescaleDB refreshes cannot run inside a transaction block."""
     t = time.time()
-    cur.execute((SQL / name).read_text())
+    for st in statements((SQL / name).read_text()):
+        cur.execute(st)
     print(f"{name}: {time.time() - t:.0f}s")
 
 
@@ -57,6 +75,9 @@ def main() -> None:
         fact = pd.read_csv(MARTS / "fact_daily.csv.gz")
         fcols = ["series", "date", "open", "high", "low", "close", "volume_usd", "minutes", "return", "drawdown", "vol_30d", "vol_regime"]
         _copy(cur, "mart.fact_daily", fcols, fact[fcols])
+        ep = pd.read_csv(MARTS / "drawdown_episodes.csv")
+        ecols = ["series", "peak_date", "trough_date", "recovery_date", "depth"]
+        _copy(cur, "mart.drawdown_episodes", ecols, ep[ecols])
 
         for name in ("02_aggregates.sql", "03_analysis.sql", "04_checks.sql"):
             run_sql(cur, name)

@@ -31,7 +31,14 @@ BEGIN
         WHERE v.vol_regime IS DISTINCT FROM f.vol_regime;
     IF n > 0 THEN RAISE EXCEPTION '% days have a different volatility regime', n; END IF;
 
-    -- 5. Minute chunks older than 30 days are compressed
+    -- 5. Same drawdown episodes (peak, trough, recovery, depth) in SQL and Python
+    SELECT count(*) INTO n FROM market.v_drawdown_episodes v
+        FULL JOIN mart.drawdown_episodes p USING (series, peak_date)
+        WHERE v.series IS NULL OR p.series IS NULL OR v.trough_date <> p.trough_date
+           OR v.recovery_date IS DISTINCT FROM p.recovery_date OR abs(v.depth - p.depth) > 1e-9;
+    IF n > 0 THEN RAISE EXCEPTION '% drawdown episodes differ between SQL and Python', n; END IF;
+
+    -- 6. Minute chunks older than 30 days are compressed
     SELECT count(*) INTO n FROM timescaledb_information.chunks
         WHERE hypertable_name = 'candle_1m' AND NOT is_compressed AND range_end < now() - INTERVAL '31 days';
     IF n > 0 THEN RAISE EXCEPTION '% old chunks are not compressed', n; END IF;
