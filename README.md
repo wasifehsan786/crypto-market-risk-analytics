@@ -77,7 +77,7 @@ flowchart LR
 | **Tests and CI** (`tests/`, `.github/workflows`) | 19 tests cover the methods and the published tables. On every push, CI rebuilds the warehouse from scratch in the official TimescaleDB image. |
 | **Refresh** | A monthly workflow downloads new data, rebuilds the tables and key numbers, and republishes the site. |
 | **Notebooks** (`notebooks/`) | 01 data quality · 02 Bitcoin history · 03 five coins vs Bitcoin · 04 intraday and sessions. |
-| **Docs** (`docs/`) | Project definition, methodology, data dictionary, data model, measures, findings memo, key numbers. |
+| **Docs** (`docs/`) | [How it works](docs/how_it_works.md) (one page), project definition, methodology, data dictionary, data model, measures, findings memo, key numbers. |
 | **Presentation** (`presentation/`) | A short deck for a risk committee. |
 
 ## Run it
